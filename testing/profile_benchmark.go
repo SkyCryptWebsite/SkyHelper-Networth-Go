@@ -1,3 +1,7 @@
+//go:build ignore
+
+// Standalone script: run it from the repository root with `go run testing/profile_benchmark.go`. The build tag keeps it out of
+// the package, which otherwise had four main functions and failed `go vet ./...` and `go test ./...`.
 package main
 
 import (
