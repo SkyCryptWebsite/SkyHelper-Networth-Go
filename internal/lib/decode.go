@@ -7,7 +7,7 @@ import (
 	"unsafe"
 
 	"github.com/SkyCryptWebsite/SkyHelper-Networth-Go/internal/models"
-	"github.com/Tnze/go-mc/nbt"
+	"github.com/SkyCryptWebsite/fastnbt"
 	"github.com/klauspost/compress/gzip"
 )
 
@@ -112,8 +112,7 @@ func DecodeFromBytes(data []byte) (*models.DecodedInventory, error) {
 	nbtData := &models.DecodedInventory{}
 
 	// The decoder copies every string and array it reads, so nothing it returns points into the pooled buffer.
-	bytesReader.Reset(inflated.Bytes())
-	_, err = nbt.NewDecoder(bytesReader).Decode(nbtData)
+	err = fastnbt.Unmarshal(inflated.Bytes(), nbtData)
 	inflatePool.Put(inflated)
 	bytesReaderPool.Put(bytesReader)
 

@@ -1,5 +1,7 @@
 github.com/SkyCryptWebsite/SkyCrypt-Types v0.1.27 h1:4Camojrr8mYuL9ON17reYhMV3wuVRj4kioL0ODzd2GQ=
 github.com/SkyCryptWebsite/SkyCrypt-Types v0.1.27/go.mod h1:u8E2tx0VQegMEQ/WZM4wx6D9wVWOkdum1cb1Ez9dTsk=
+github.com/SkyCryptWebsite/fastnbt v0.1.0 h1:hn2E+q90fslAa9llhtAtQIHHqwKcclj8IsJpyxUw8RM=
+github.com/SkyCryptWebsite/fastnbt v0.1.0/go.mod h1:POEbcSigrtFJ+f1+dHIeHj2PNTg94tkhDLbeSFfba08=
 github.com/Tnze/go-mc v1.20.2 h1:arHCE/WxLCxY73C/4ZNLdOymRYtdwoXE05ohB7HVN6Q=
 github.com/Tnze/go-mc v1.20.2/go.mod h1:geoRj2HsXSkB3FJBuhr7wCzXegRlzWsVXd7h7jiJ6aQ=
 github.com/bytedance/gopkg v0.1.3 h1:TPBSwH8RsouGCBcMBktLt1AymVo2TVsBVCY4b6TnZ/M=

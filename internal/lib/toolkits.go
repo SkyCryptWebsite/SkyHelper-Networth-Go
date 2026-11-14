@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	skycrypttypes "github.com/SkyCryptWebsite/SkyCrypt-Types"
-	"github.com/Tnze/go-mc/nbt"
+	"github.com/SkyCryptWebsite/fastnbt"
 	"github.com/klauspost/compress/gzip"
 )
 
@@ -51,7 +51,7 @@ func decodeExtraAttributes(data string) (*skycrypttypes.ExtraAttributes, error) 
 		return nil, err
 	}
 	var extraAttributes skycrypttypes.ExtraAttributes
-	if _, err := nbt.NewDecoder(bytes.NewReader(raw)).Decode(&extraAttributes); err != nil {
+	if err := fastnbt.Unmarshal(raw, &extraAttributes); err != nil {
 		return nil, err
 	}
 	return &extraAttributes, nil
