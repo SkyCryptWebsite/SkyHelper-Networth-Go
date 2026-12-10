@@ -86,9 +86,16 @@ var REFORGES = map[string]string{
 	"sticky":       "EXTREMELY_MILD_ADHESIVE",
 	"majestic":     "MORNING_DEW",
 	"marshy":       "MARSHROOM",
+	"oxidizing":    "OXIDIZING_SUBSTANCE",
+	"lively":       "LIVING_ALLOY",
+	"slimy":        "SLIMERALD",
+	"polished":     "CROSSGUARD_POLISH",
 	// Non-bazaar
 	"dirty":         "DIRT_BOTTLE",
 	"moil":          "MOIL_LOG",
 	"toil":          "TOIL_LOG",
 	"greater_spook": "BOO_STONE",
+	"knowledgeable": "WATERMENS_ENCYCLOPEDIA",
+	"tangled":       "GORDIAN_KNOT",
+	"slippery":      "BLADE_OIL",
 }

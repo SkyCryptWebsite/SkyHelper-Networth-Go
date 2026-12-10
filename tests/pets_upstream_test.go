@@ -20,7 +20,7 @@ func TestSpecialPhoenixLevelsAndPrice(t *testing.T) {
 		maxXP            float64
 		name             string
 	}{
-		{"SPECIAL", "EPIC", 18608500, "Special Phoenix"},
+		{"SPECIAL", "LEGENDARY", 25353230, "Special Phoenix"}, // SPECIAL uses the legendary curve since upstream PR 109
 		{"VERY_SPECIAL", "LEGENDARY", 25353230, "Very Special Phoenix"},
 	} {
 		for _, exp := range []float64{0, c.maxXP / 2, c.maxXP, c.maxXP + 1000} {

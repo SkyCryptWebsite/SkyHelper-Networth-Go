@@ -21,7 +21,7 @@ var RARITY_OFFSET_PETS = map[string]int{
 	"EPIC":         16,
 	"LEGENDARY":    20,
 	"MYTHIC":       20,
-	"SPECIAL":      16,
+	"SPECIAL":      20,
 	"VERY_SPECIAL": 20,
 }
 
