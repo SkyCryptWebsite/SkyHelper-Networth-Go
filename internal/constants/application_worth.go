@@ -21,7 +21,6 @@ var APPLICATION_WORTH = map[string]float64{
 	"recombobulator":      0.8,
 	"thunderInABottle":    0.8,
 	"enchantments":        0.85,
-	"shensAuctionPrice":   0.85,
 	"booster":             0.8,
 	"dye":                 0.9,
 	"gemstoneChambers":    0.9,

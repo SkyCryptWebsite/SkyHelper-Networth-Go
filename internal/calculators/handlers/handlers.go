@@ -35,7 +35,6 @@ var ItemHandlers []models.Handler = []models.Handler{
 	ReforgeHandler{},
 	RodPartsHandler{},
 	RuneHandler{},
-	ShensAuctionHandler{},
 	SoulboundSkinHandler{},
 	TransmissionTunerHandler{},
 	WoodSingularityHandler{},
