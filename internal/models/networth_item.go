@@ -46,6 +46,8 @@ type NetworthItem struct {
 	BasePrice        float64           `json:"basePrice"`
 	Price            float64           `json:"price"`
 	SoulboundPortion float64           `json:"soulboundPortion"`
+
+	cosmeticApplied bool // a cosmetic handler added to the price
 }
 
 func NewSkyBlockItemCaclulator(item *skycrypttypes.Item, prices map[string]float64, itemProvider ItemProvider, options NetworthOptions) *NetworthItem {
@@ -57,7 +59,7 @@ func NewSkyBlockItemCaclulator(item *skycrypttypes.Item, prices map[string]float
 
 	networthItem := &NetworthItem{
 		// Cleaned here, as upstream does, so every name check (cosmetic detection included) sees the plain name.
-		ItemName:        REMOVE_PERCENTAGE_COLOR_CODES_REGEX.ReplaceAllString(REMOVE_COLOR_CODES_REGEX.ReplaceAllString(item.Tag.Display.Name, ""), ""),
+		ItemName:        cleanName(item.Tag.Display.Name),
 		ExtraAttributes: item.Tag.ExtraAttributes,
 		ItemId:          item.Tag.ExtraAttributes.Id,
 		SkyblockItem:    itemProvider.GetItem(item.Tag.ExtraAttributes.Id),
@@ -146,9 +148,20 @@ func (item *NetworthItem) getItemId() string {
 var REMOVE_COLOR_CODES_REGEX = regexp.MustCompile(`§[0-9a-fk-orA-FK-OR]`)
 var REMOVE_PERCENTAGE_COLOR_CODES_REGEX = regexp.MustCompile(`%%[^%]+%%`)
 
+// cleanName removes color codes. The regexes are slow next to the rest of an item, and most names have nothing left
+// to remove the second time around, so they only run on names that can match.
+func cleanName(name string) string {
+	if strings.Contains(name, "§") {
+		name = REMOVE_COLOR_CODES_REGEX.ReplaceAllString(name, "")
+	}
+	if strings.Contains(name, "%%") {
+		name = REMOVE_PERCENTAGE_COLOR_CODES_REGEX.ReplaceAllString(name, "")
+	}
+	return name
+}
+
 func (item *NetworthItem) getItemName() string {
-	name := REMOVE_COLOR_CODES_REGEX.ReplaceAllString(item.ItemName, "")
-	name = REMOVE_PERCENTAGE_COLOR_CODES_REGEX.ReplaceAllString(name, "")
+	name := cleanName(item.ItemName)
 
 	itemsWithRarites := []string{"Beastmaster Crest", "Griffin Upgrade Stone", "Wisp Upgrade Stone"}
 	if slices.Contains(itemsWithRarites, name) && item.SkyblockItem != nil {
@@ -221,8 +234,17 @@ func (item *NetworthItem) Calculate(handlers []Handler) {
 			continue
 		}
 
+		if handler.IsCosmetic() {
+			item.cosmeticApplied = true
+		}
 		handler.Calculate(item, item.Prices)
 	}
+}
+
+// SameWithoutCosmetics reports whether the non-cosmetic calculation of a calculated item gives this same result: no
+// skin or rune picked its price and no cosmetic handler added to it.
+func (item *NetworthItem) SameWithoutCosmetics() bool {
+	return !item.cosmeticApplied && item.ExtraAttributes.Skin == "" && !item.isRune() && !item.isUniqueRune()
 }
 
 func (item *NetworthItem) GetPrice() float64 {

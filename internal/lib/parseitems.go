@@ -2,6 +2,8 @@ package lib
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	skycrypttypes "github.com/SkyCryptWebsite/SkyCrypt-Types"
@@ -52,16 +54,40 @@ func ParseItems(profileData *skycrypttypes.Member, museumData *skycrypttypes.Mus
 		itemsToDecode["storage_icon_"+backpack] = icon.Data
 	}
 
+	// In a fixed order, so the same profile always gives the same items in the same order.
+	keys := make([]string, 0, len(itemsToDecode))
+	for key, data := range itemsToDecode {
+		if data != "" {
+			keys = append(keys, key)
+		}
+	}
+	slices.Sort(keys)
+
+	// museumData can be shared between concurrent requests, so it is only read here.
+	toDecode := make([]string, 0, len(keys)+64)
+	for _, key := range keys {
+		toDecode = append(toDecode, itemsToDecode[key])
+	}
+	if museumData != nil && museumData.Items != nil {
+		for _, id := range slices.Sorted(maps.Keys(*museumData.Items)) {
+			if item := (*museumData.Items)[id]; !item.Borrowing {
+				toDecode = append(toDecode, item.Items.Data)
+			}
+		}
+	}
+	if museumData != nil && museumData.Special != nil {
+		for _, item := range *museumData.Special {
+			toDecode = append(toDecode, item.Items.Data)
+		}
+	}
+	decoded := decodeInventories(toDecode)
+
 	var items models.ParsedItems
 	var decodeErr error
 	decodedAny := false
-	for key, data := range itemsToDecode {
-		if data == "" {
-			continue
-		}
-
+	for i, key := range keys {
 		// One unreadable inventory is left out rather than failing the whole profile.
-		decodedItems, err := DecodeInventory(data)
+		decodedItems, err := decoded[i].inventory, decoded[i].err
 		if err != nil {
 			decodeErr = fmt.Errorf("failed to decode inventory for %s: %w", key, err)
 			continue
@@ -118,32 +144,12 @@ func ParseItems(profileData *skycrypttypes.Member, museumData *skycrypttypes.Mus
 		return nil, decodeErr
 	}
 
-	// museumData can be shared between concurrent requests, so it is only read here.
-	if museumData != nil && museumData.Items != nil {
-		for _, item := range *museumData.Items {
-			if item.Borrowing {
-				continue
-			}
-
-			decodedItems, err := DecodeInventory(item.Items.Data)
-			if err != nil {
-				continue
-			}
-			for _, item := range decodedItems.Items {
-				items.Museum = append(items.Museum, &item)
-			}
+	for _, museumItem := range decoded[len(keys):] {
+		if museumItem.err != nil {
+			continue
 		}
-	}
-
-	if museumData != nil && museumData.Special != nil {
-		for _, item := range *museumData.Special {
-			decodedItems, err := DecodeInventory(item.Items.Data)
-			if err != nil {
-				continue
-			}
-			for _, item := range decodedItems.Items {
-				items.Museum = append(items.Museum, &item)
-			}
+		for i := range museumItem.inventory.Items {
+			items.Museum = append(items.Museum, &museumItem.inventory.Items[i])
 		}
 	}
 
@@ -198,7 +204,8 @@ func postParseItems(profileData skycrypttypes.Member, items *models.ParsedItems)
 		}
 	}
 
-	for essence, data := range profileData.Currencies.Essence {
+	for _, essence := range slices.Sorted(maps.Keys(profileData.Currencies.Essence)) {
+		data := profileData.Currencies.Essence[essence]
 		items.Essence = append(items.Essence, &models.BasicItem{
 			Id:     "ESSENCE_" + strings.ToUpper(essence),
 			Amount: data.Current,
@@ -210,7 +217,8 @@ func postParseItems(profileData skycrypttypes.Member, items *models.ParsedItems)
 	} else if profileData.Inventory != nil {
 		sackCounts = profileData.Inventory.Sacks
 	}
-	for item, amount := range sackCounts {
+	for _, item := range slices.Sorted(maps.Keys(sackCounts)) {
+		amount := sackCounts[item]
 		if amount <= 0 {
 			continue
 		}

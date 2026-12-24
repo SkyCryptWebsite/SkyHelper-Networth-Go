@@ -13,13 +13,8 @@ func (h PrestigeHandler) IsCosmetic() bool {
 }
 
 func (h PrestigeHandler) Applies(item *models.NetworthItem) bool {
-	for id := range constants.PRESTIGES {
-		if id == item.ItemId {
-			return true
-		}
-	}
-
-	return false
+	_, ok := constants.PRESTIGES[item.ItemId]
+	return ok
 }
 
 func (h PrestigeHandler) Calculate(item *models.NetworthItem, prices map[string]float64) {

@@ -2,8 +2,11 @@ package lib
 
 import (
 	"bytes"
+	"fmt"
 	"io"
+	"runtime"
 	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	"github.com/SkyCryptWebsite/SkyHelper-Networth-Go/internal/models"
@@ -121,4 +124,50 @@ func DecodeFromBytes(data []byte) (*models.DecodedInventory, error) {
 	}
 
 	return nbtData, nil
+}
+
+// decodeWorkers caps how many inventories of one profile are decoded at once. A profile's time is mostly its few
+// largest inventories, so more workers gain little and would only crowd out other requests.
+const decodeWorkers = 8
+
+type decodeResult struct {
+	inventory *models.DecodedInventory
+	err       error
+}
+
+// decodeInventories decodes every inventory, side by side when there is more than one CPU. Result i belongs to
+// data[i]; an empty string decodes to an empty inventory.
+func decodeInventories(data []string) []decodeResult {
+	results := make([]decodeResult, len(data))
+	decode := func(i int) {
+		// Several may run on goroutines of their own, where an unrecovered panic would crash the host process.
+		defer func() {
+			if r := recover(); r != nil {
+				results[i] = decodeResult{err: fmt.Errorf("panic decoding inventory: %v", r)}
+			}
+		}()
+		results[i].inventory, results[i].err = DecodeInventory(data[i])
+	}
+
+	workers := min(runtime.GOMAXPROCS(0), decodeWorkers, len(data))
+	if workers <= 1 {
+		for i := range data {
+			decode(i)
+		}
+		return results
+	}
+
+	var next atomic.Int64
+	work := func() {
+		for i := int(next.Add(1)) - 1; i < len(data); i = int(next.Add(1)) - 1 {
+			decode(i)
+		}
+	}
+	var wg sync.WaitGroup
+	for range workers - 1 {
+		wg.Go(work)
+	}
+	work()
+	wg.Wait()
+	return results
 }

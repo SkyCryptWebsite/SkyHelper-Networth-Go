@@ -73,7 +73,7 @@ func (p *ProfileNetworthCalculator) GetNetworth(opts ...NetworthOptions) *models
 		opt = opts[0]
 	}
 
-	return p.calculate(opt.ToInternal())
+	return p.calculate(opt.ToInternal(), nil)
 }
 
 func (p *ProfileNetworthCalculator) GetNonCosmeticNetworth(opts ...NetworthOptions) *models.NetworthResult {
@@ -83,45 +83,31 @@ func (p *ProfileNetworthCalculator) GetNonCosmeticNetworth(opts ...NetworthOptio
 	}
 
 	opt.NonCosmetic = true
-	return p.calculate(opt.ToInternal())
+	return p.calculate(opt.ToInternal(), nil)
 }
 
-// GetNetworthAndNonCosmetic calculates normal and non-cosmetic networth in parallel. Both only read the parsed
-// items; a panic in either is raised again on the caller's goroutine.
+// sharedItem is an item the normal pass priced to the same result the non-cosmetic pass would.
+type sharedItem struct {
+	result   models.NetworthItemResult
+	cosmetic bool // left out of non-cosmetic networth
+}
+
+// GetNetworthAndNonCosmetic calculates normal and non-cosmetic networth. Most items have no cosmetics and are worth
+// the same in both, so the second pass takes those from the first. That beats running both in full side by side.
 func (p *ProfileNetworthCalculator) GetNetworthAndNonCosmetic(opts NetworthOptions) (normal, nonCosmetic *models.NetworthResult) {
-	// calculate stores opts.Prices on p, so do it once here instead of from both goroutines.
-	if opts.Prices != nil {
-		p.Prices = opts.Prices
-		opts.Prices = nil
-	}
+	options := opts.ToInternal()
+	shared := make(map[*skycrypttypes.Item]sharedItem, 512)
 
-	// On one CPU (a prefork child) a second goroutine can't run alongside, so it would only add scheduling.
-	if runtime.GOMAXPROCS(0) == 1 {
-		return p.GetNetworth(opts), p.GetNonCosmeticNetworth(opts)
-	}
-
-	var wg sync.WaitGroup
-	var panicked any
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		defer func() {
-			if r := recover(); r != nil {
-				panicked = r
-			}
-		}()
-		nonCosmetic = p.GetNonCosmeticNetworth(opts)
-	}()
-	normal = p.GetNetworth(opts)
-	wg.Wait()
-
-	if panicked != nil {
-		panic(panicked)
-	}
+	options.NonCosmetic = false
+	normal = p.calculate(options, shared)
+	options.NonCosmetic = true
+	nonCosmetic = p.calculate(options, shared)
 	return normal, nonCosmetic
 }
 
-func (p *ProfileNetworthCalculator) calculate(options models.NetworthOptions) *models.NetworthResult {
+// calculate prices every item. The normal pass records in shared, when given, the items a non-cosmetic pass over the
+// same items and prices can reuse; that pass reads them back.
+func (p *ProfileNetworthCalculator) calculate(options models.NetworthOptions, shared map[*skycrypttypes.Item]sharedItem) *models.NetworthResult {
 	if options.Prices != nil {
 		p.Prices = options.Prices
 	}
@@ -239,9 +225,16 @@ func (p *ProfileNetworthCalculator) calculate(options models.NetworthOptions) *m
 						result.PetData = petData
 						result.ItemData = item
 					}
+				} else if known, ok := shared[item]; ok && options.NonCosmetic {
+					if known.cosmetic {
+						continue
+					}
+					result = known.result
 				} else {
 					itemCalculator := calculatorService.NewSkyBlockItemCalculator(item, p.Prices, options)
-					if itemCalculator.IsCosmetic() && options.NonCosmetic {
+					// Checked before pricing: the enchanted book handler renames the item.
+					cosmetic := itemCalculator.IsCosmetic()
+					if cosmetic && options.NonCosmetic {
 						continue
 					}
 
@@ -263,6 +256,10 @@ func (p *ProfileNetworthCalculator) calculate(options models.NetworthOptions) *m
 
 					if options.IncludeItemData {
 						result.ItemData = item
+					}
+
+					if shared != nil && !options.NonCosmetic && itemCalculator.SameWithoutCosmetics() {
+						shared[item] = sharedItem{result: result, cosmetic: cosmetic}
 					}
 				}
 
