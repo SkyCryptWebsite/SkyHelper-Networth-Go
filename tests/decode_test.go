@@ -25,16 +25,7 @@ func TestDecodeInventory(t *testing.T) {
 	end := time.Since(start)
 	fmt.Printf("time taken to decode: %v\n", end)
 
-	// Write decoded to a JSON file
-	f, err := os.Create("decoded_inventory.json")
-	if err != nil {
-		t.Fatalf("failed to create file: %v", err)
-	}
-
-	defer f.Close()
-	enc := json.NewEncoder(f)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(decoded); err != nil {
+	if _, err := json.Marshal(decoded); err != nil {
 		t.Fatalf("failed to encode JSON: %v", err)
 	}
 }

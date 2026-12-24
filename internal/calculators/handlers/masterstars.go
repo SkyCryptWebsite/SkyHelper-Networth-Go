@@ -14,35 +14,29 @@ func (h MasterStarsHandler) IsCosmetic() bool {
 	return false
 }
 
+// parseLevel reads a level Hypixel stores as a number or as a string that may end in a letter. 0 when there is none.
+func parseLevel(value any) int {
+	if value == nil {
+		return 0
+	}
+
+	text := fmt.Sprintf("%v", value)
+	if parsed, err := strconv.Atoi(text); err == nil {
+		return parsed
+	}
+	if text == "" {
+		return 0
+	}
+
+	parsed, err := strconv.Atoi(text[:len(text)-1])
+	if err != nil {
+		return 0
+	}
+	return parsed
+}
+
 func getUpgradeLevel(item *models.NetworthItem) int {
-	// Get dungeon_item_level, extract digits only, convert to int
-	dungeonItemLevel := 0
-	if item.ExtraAttributes.DungeonItemLevel != nil {
-		dungeonItemLevelAsString := fmt.Sprintf("%v", item.ExtraAttributes.DungeonItemLevel)
-		if parsed, err := strconv.Atoi(dungeonItemLevelAsString); err == nil {
-			dungeonItemLevel = parsed
-		} else {
-			if parsed, err := strconv.Atoi(dungeonItemLevelAsString[:len(dungeonItemLevelAsString)-1]); err == nil {
-				dungeonItemLevel = parsed
-			}
-		}
-	}
-
-	// Get upgrade_level, extract digits only, convert to int
-	upgradeLevel := 0
-	if item.ExtraAttributes.UpgradeLevel != nil {
-		upgradeLevelAsString := fmt.Sprintf("%v", item.ExtraAttributes.UpgradeLevel)
-		if parsed, err := strconv.Atoi(upgradeLevelAsString); err == nil {
-			upgradeLevel = parsed
-		} else {
-			// If parsing fails, fall back to the original method
-			if parsed, err := strconv.Atoi(upgradeLevelAsString[:len(upgradeLevelAsString)-1]); err == nil {
-				upgradeLevel = parsed
-			}
-		}
-	}
-
-	return max(dungeonItemLevel, upgradeLevel)
+	return max(parseLevel(item.ExtraAttributes.DungeonItemLevel), parseLevel(item.ExtraAttributes.UpgradeLevel))
 }
 
 func (h MasterStarsHandler) Applies(item *models.NetworthItem) bool {

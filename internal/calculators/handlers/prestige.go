@@ -29,6 +29,10 @@ func (h PrestigeHandler) Calculate(item *models.NetworthItem, prices map[string]
 
 	for _, prestigeItem := range constants.PRESTIGES[item.ItemId] {
 		foundItem := lib.GetItem(prestigeItem)
+		if foundItem == nil {
+			foundItem = &models.HypixelItem{}
+		}
+
 		if len(foundItem.UpgradeCosts) > 0 {
 			item.Price += getStarCosts(item, foundItem.UpgradeCosts, prestigeItem)
 		}

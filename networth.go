@@ -520,6 +520,9 @@ func CalculateFromSpecifiedInventories(inventories SpecifiedInventory, opts ...m
 
 	output := make(map[string]*models.NetworthType, len(inventories))
 
+	// One unreadable inventory is left out of the result; it is an error only when none could be read.
+	var decodeErr error
+
 	nonEmptyCount := 0
 	for _, inventoryData := range inventories {
 		if inventoryData.Data != "" {
@@ -574,7 +577,8 @@ func CalculateFromSpecifiedInventories(inventories SpecifiedInventory, opts ...m
 
 		for decodeResult := range decodeResults {
 			if decodeResult.err != nil {
-				return nil, decodeResult.err
+				decodeErr = decodeResult.err
+				continue
 			}
 
 			processWg.Add(1)
@@ -614,10 +618,15 @@ func CalculateFromSpecifiedInventories(inventories SpecifiedInventory, opts ...m
 
 			networthType, err := processInventory(inventoryId, inventoryData, prices, options, onlyNetworth, keepInvalid, nonCosmetic, includeItemData)
 			if err != nil {
-				return nil, err
+				decodeErr = err
+				continue
 			}
 			output[inventoryId] = networthType
 		}
+	}
+
+	if decodeErr != nil && len(output) == 0 {
+		return nil, decodeErr
 	}
 
 	return &models.NetworthResult{

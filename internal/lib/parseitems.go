@@ -53,11 +53,20 @@ func ParseItems(profileData *skycrypttypes.Member, museumData *skycrypttypes.Mus
 	}
 
 	var items models.ParsedItems
+	var decodeErr error
+	decodedAny := false
 	for key, data := range itemsToDecode {
+		if data == "" {
+			continue
+		}
+
+		// One unreadable inventory is left out rather than failing the whole profile.
 		decodedItems, err := DecodeInventory(data)
 		if err != nil {
-			return nil, fmt.Errorf("failed to decode inventory for %s: %w", key, err)
+			decodeErr = fmt.Errorf("failed to decode inventory for %s: %w", key, err)
+			continue
 		}
+		decodedAny = true
 
 		categoryItems := make([]*skycrypttypes.Item, 0)
 		for idx := range decodedItems.Items {
@@ -103,6 +112,10 @@ func ParseItems(profileData *skycrypttypes.Member, museumData *skycrypttypes.Mus
 				items.Quiver = categoryItems
 			}
 		}
+	}
+
+	if decodeErr != nil && !decodedAny {
+		return nil, decodeErr
 	}
 
 	// museumData can be shared between concurrent requests, so it is only read here.
